@@ -43,6 +43,7 @@ class SpiritIslandWorld(World):
     web = SpiritIslandWeb()
     required_client_version = (0, 3, 8)
     topology_present: bool = False
+    protocol_version = (1, 0, 0)
 
     item_name_groups = item_name_groups
     item_descriptions = item_descriptions
@@ -297,7 +298,8 @@ class SpiritIslandWorld(World):
             "deathlink": self.options.deathlink.value,
             "required_goals": self.required_island_shards,
             "goals": goals,
-            "version": self.world_version.as_simple_string()
+            "version": self.world_version.as_simple_string(),
+            "protocol_version": self.protocol_version
         }
 
     def add_powercard_location(self, card: Powercard) -> None:

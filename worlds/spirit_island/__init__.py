@@ -356,15 +356,19 @@ class SpiritIslandWorld(World):
         shard_count = self.options.spirit_shards.value
         locked = self.options.spirit_aspect_locked
 
-        def make_access_rule(spirit):
-            if spirit not in locked.parsed:
+        def make_access_rule():
+            if spirit is None:
                 return None
 
-            requirements = [(spirit.full_name, shard_count)]
+            requirements = []
+            if spirit in locked.parsed:
+                requirements.append((spirit.full_name, shard_count))
 
             if isinstance(spirit, Aspect) and spirit.spirit in locked.spirits:
                 requirements.append((spirit.spirit.value, shard_count))
 
+            if not requirements:
+                return None
             return lambda state, reqs=requirements: all(
                 state.has(item, self.player, count) for item, count in reqs
             )
@@ -372,7 +376,7 @@ class SpiritIslandWorld(World):
         def create_location(name, loc_id):
             loc = SpiritIslandLocation(self.player, name, loc_id, region)
 
-            rule = make_access_rule(spirit)
+            rule = make_access_rule()
             if rule:
                 loc.access_rule = rule
 

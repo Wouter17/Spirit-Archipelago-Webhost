@@ -83,6 +83,7 @@ class SpiritIslandWorld(World):
             self.multiworld,
         )
         self.multiworld.regions.append(region)
+        return region
 
     def connect_regions(self, source: str, target: str, rule: Callable[[CollectionState], bool] | None = None):
         source_region = self.multiworld.get_region(source, self.player)
@@ -98,7 +99,7 @@ class SpiritIslandWorld(World):
 
     def create_regions(self) -> None:
         self.add_region("Menu")
-        self.add_region("Island")
+        island_region = self.add_region("Island")
         self.connect_regions("Menu", "Island")
 
         # Unique card locations
@@ -115,10 +116,10 @@ class SpiritIslandWorld(World):
         # Power card locations
         enabled_sources = {ContentSource(key)
                            for key in self.options.enabled_expansions.value}
-        base_card_pool = {card for card in Powercard if \
+        base_card_pool = [card for card in Powercard if \
                 card.expansion in enabled_sources and \
-                card.card_type is not CardType.Unique}
-        overlap_count = len(base_card_pool & set(unique_pool))
+                card.card_type is not CardType.Unique]
+        overlap_count = len(set(base_card_pool) & set(unique_pool))
         card_pool = [card for card in base_card_pool if card not in unique_pool]
 
         # Calculate number of checks due to adversary
@@ -176,6 +177,8 @@ class SpiritIslandWorld(World):
         self.required_island_shards = required_island_shards
         self.multiworld.completion_condition[self.player] = lambda state, count=required_island_shards: \
             state.has("Shard of the island", self.player, count)
+
+        island_region.locations = sorted(island_region.locations)
 
     def create_items(self):
         self.itempool = []
@@ -262,7 +265,7 @@ class SpiritIslandWorld(World):
         for item_name in random_filler_items:
             self.itempool.append(self.create_item(item_name, ItemClassification.filler))
 
-        self.multiworld.itempool += self.itempool
+        self.multiworld.itempool += sorted(self.itempool)
 
     def get_filler_item_name(self) -> str:
         return self.random.choice(filler_items)

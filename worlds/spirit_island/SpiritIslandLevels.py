@@ -26,19 +26,15 @@ class PlayableSpirit(Protocol):
 
     @property
     @abstractmethod
-    def full_name(self) -> str:
-        pass
+    def full_name(self) -> str: ...
 
     @property
     @abstractmethod
-    def spirit(self) -> "Spirit":
-        pass
+    def spirit(self) -> "Spirit": ...
 
     @property
     @abstractmethod
-    def uniques(self) -> "set[Powercard]":
-        pass
-
+    def uniques(self) -> "set[Powercard]": ...
 
 class Spirit(Enum):
     Lightning = "Lightning's Swift Strike"

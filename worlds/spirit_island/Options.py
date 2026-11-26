@@ -237,12 +237,14 @@ class LockNotInPlayCards(SpiritIslandOnToggle):
     """Remove minors and majors not selected in 'Card unlocking expansions' from the game"""
 
     display_name = "Remove not in play cards"
+    ut_exclude: ClassVar[bool] = True
 
 
 class SpoilLocations(SpiritIslandOnToggle):
     """Display on the powercards what item they will unlock"""
 
     display_name = "Spoil items on cards"
+    ut_exclude: ClassVar[bool] = True
 
 
 class HintReceivedCards(Choice):
@@ -261,12 +263,14 @@ class HintReceivedCards(Choice):
     option_disabled = HintCardsMode.disabled.value
     option_on_hover = HintCardsMode.on_hover.value
     option_always = HintCardsMode.always.value
+    ut_exclude: ClassVar[bool] = True
 
 
 class PrioritisedShuffle(SpiritIslandOnToggle):
     """When shuffling the power decks, put cards with unexplored locations on top"""
 
     display_name = "Prioritised Shuffle"
+    ut_exclude: ClassVar[bool] = True
 
 
 class RemoveCardsWhenFill(SpiritIslandToggle):

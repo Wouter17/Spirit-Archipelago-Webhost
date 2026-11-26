@@ -1,9 +1,10 @@
+import inspect
 from collections import defaultdict
 from collections.abc import Callable, Mapping
-from typing import Any, TextIO
+from typing import Any, cast
 
 from BaseClasses import CollectionState, ItemClassification, Location, Region, Tutorial
-from Options import OptionError
+from Options import Option, OptionError
 from worlds.AutoWorld import WebWorld, World
 
 from .Items import SpiritIslandItem, filler_items, item_descriptions, item_id_to_name, item_name_groups, item_name_to_id
@@ -11,6 +12,8 @@ from .Locations import SpiritIslandLocation, defeat_with_string, si_location_id_
 from .Options import SpiritIslandOptions, map_str_to_spirit_aspect, si_option_groups
 from .Presets import extra_presets
 from .SpiritIslandLevels import Adversary, Aspect, CardType, ContentSource, Element, Powercard, Spirit
+
+UT_GOALS, UT_OPTIONS = "ut_goals", "ut_options"
 
 
 class SpiritIslandWeb(WebWorld):
@@ -43,7 +46,7 @@ class SpiritIslandWorld(World):
     web = SpiritIslandWeb()
     required_client_version = (0, 3, 8)
     topology_present: bool = False
-    protocol_version = (1, 0, 0)
+    protocol_version = (1, 0, 1)
 
     item_name_groups = item_name_groups
     item_descriptions = item_descriptions
@@ -96,6 +99,24 @@ class SpiritIslandWorld(World):
 
     def generate_early(self):
         self.pre_fill_item_placement = []
+
+        # https://github.com/FarisTheAncient/Archipelago/blob/tracker/worlds/tracker/docs/apworld-integration.md
+        re_gen_passthrough = getattr(self.multiworld, "re_gen_passthrough", {})
+        if re_gen_passthrough and self.game in re_gen_passthrough:
+            # Get the passed through slot data from the real generation
+            slot_data: dict[str, Any] = re_gen_passthrough[self.game]
+
+            slot_options: dict[str, Any] = slot_data.get(UT_OPTIONS, {})
+            # Set all your options here instead of getting them from the yaml
+            for key, value in slot_options.items():
+                opt: Option | None = getattr(self.options, key, None)
+                if opt is not None:
+                    # You can also set .value directly but that won't work if you have OptionSets
+                    setattr(self.options, key, opt.from_any(value))
+
+            self.options.goals_parsed = slot_data[UT_GOALS]
+
+        setattr(self, UT_GOALS, self.options.parsed_goals(self.random))
 
     def create_regions(self) -> None:
         self.add_region("Menu")
@@ -236,8 +257,10 @@ class SpiritIslandWorld(World):
             max_copies = remaining // len(self.options.spirit_aspect_locked.value)
             if copies <= max_copies:
                 extra_copies = [
-                    self.create_item(spirit_aspect.full_name,
-                                     ItemClassification.useful | ItemClassification.filler)
+                    self.create_item(
+                        spirit_aspect.full_name,
+                        ItemClassification.useful | ItemClassification.progression_skip_balancing
+                    )
                     for spirit_aspect in self.options.spirit_aspect_locked.parsed
                     for _ in range(copies)
                 ]
@@ -246,8 +269,10 @@ class SpiritIslandWorld(World):
                 self.random.shuffle(spirits)
 
                 extra_copies = [
-                    self.create_item(spirits[i % len(spirits)].full_name,
-                                    ItemClassification.useful | ItemClassification.filler)
+                    self.create_item(
+                        spirits[i % len(spirits)].full_name,
+                        ItemClassification.useful | ItemClassification.progression_skip_balancing
+                    )
                     for i in range(remaining)
                 ]
         self.itempool.extend(extra_copies)
@@ -270,15 +295,6 @@ class SpiritIslandWorld(World):
     def get_filler_item_name(self) -> str:
         return self.random.choice(filler_items)
 
-    def set_rules(self) -> None:
-        pass
-
-    def generate_basic(self) -> None:
-        pass
-
-    def write_spoiler(self, spoiler_handle: TextIO) -> None:
-        pass
-
     def fill_slot_data(self) -> Mapping[str, Any]:
         # Power card locations
         enabled_sources = {ContentSource(key)
@@ -287,6 +303,11 @@ class SpiritIslandWorld(World):
                             if (self.options.lock_not_in_play_cards.result or (card.expansion in enabled_sources)) \
                             and card.card_type is not CardType.Unique]
         goals = [self.location_name_to_id[name] for name in self.boss_item_names]
+        ut_options_fields = (
+            field
+            for field in inspect.get_annotations(SpiritIslandOptions)
+            if not getattr(getattr(self.options, field), "ut_exclude", False)
+        )
         return {
             "base_locked_cards": card_pool,
             "base_locked_spirits": [s.value for s in self.options.spirit_aspect_locked.spirits],
@@ -301,9 +322,20 @@ class SpiritIslandWorld(World):
             "deathlink": self.options.deathlink.value,
             "required_goals": self.required_island_shards,
             "goals": goals,
+            UT_GOALS: [[g[0].value, g[1], g[2].full_name if g[2] else None] for g in getattr(self, UT_GOALS, [])],
+            UT_OPTIONS: self.options.as_dict(*ut_options_fields),
             "version": self.world_version.as_simple_string(),
             "protocol_version": self.protocol_version
         }
+
+    @staticmethod
+    def interpret_slot_data(slot_data: dict[str, Any]):
+        goals_raw = cast(list[tuple[str, int, str|None]], slot_data[UT_GOALS])
+        slot_data[UT_GOALS] = [
+            (Adversary(g[0]), g[1], map_str_to_spirit_aspect(g[2]) if g[2] else None) for g in goals_raw
+        ] if goals_raw else None
+
+        return slot_data
 
     def add_powercard_location(self, card: Powercard) -> None:
         region = self.multiworld.get_region("Island", self.player)
